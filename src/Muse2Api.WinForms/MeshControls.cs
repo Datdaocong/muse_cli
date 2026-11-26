@@ -131,7 +131,8 @@ internal sealed class WorkspaceTabs : UserControl
         _navigation.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _navigation.SizeChanged += (_, _) =>
         {
-            for (var i = 0; i < _buttons.Count; i++) { _buttons[i].Icon = _navigation.Width < 380 ? WorkspaceIcon.None : _icons[i]; _buttons[i].Invalidate(); }
+            var compactWidth = (int)Math.Round(380 * DeviceDpi / 96f);
+            for (var i = 0; i < _buttons.Count; i++) { _buttons[i].Icon = _navigation.Width < compactWidth ? WorkspaceIcon.None : _icons[i]; _buttons[i].Invalidate(); }
         };
     }
 

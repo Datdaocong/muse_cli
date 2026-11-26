@@ -11,19 +11,47 @@ public sealed partial class AgentWorkspaceControl
     {
         if (_busy && !duringOperation) return false;
         if (_permissions.SelectedIndex == 1) { _state.Text = "Đổi chế độ Chỉ xem trong Cài đặt trước khi bật kiểm thử giao diện."; return false; }
-        using var dialog = new Form { Text = "Chọn cửa sổ để Muse kiểm thử", Size = new Size(700, 430), MinimumSize = new Size(600, 400), StartPosition = FormStartPosition.CenterParent, Font = DesktopTheme.Body, BackColor = DesktopTheme.Background };
-        var layout = DesktopTheme.Column(new(SizeType.Absolute, 42), new(SizeType.Absolute, 85), new(SizeType.Percent, 100), new(SizeType.Absolute, 48));
-        layout.Padding = new Padding(20); layout.BackColor = DesktopTheme.Background;
-        layout.Controls.Add(DesktopTheme.Label("Kiểm thử ứng dụng đang mở", 17, bold: true), 0, 0);
-        layout.Controls.Add(DesktopTheme.Label("Chọn cửa sổ để Muse đọc giao diện, chụp ảnh, bấm nút và nhập dữ liệu. Nội dung và ảnh vùng cửa sổ sẽ được gửi tới Muse. Quyền có hiệu lực trong lượt làm việc tiếp theo; Esc hoặc Dừng để hủy.", 10, DesktopTheme.Muted), 0, 1);
-        var windows = new ListBox { Dock = DockStyle.Fill, BackColor = DesktopTheme.Surface, ForeColor = DesktopTheme.Text, BorderStyle = BorderStyle.None, IntegralHeight = false };
+        using var dialog = new Form
+        {
+            Text = "Chọn cửa sổ để Muse kiểm thử", Size = new Size(760, 520), MinimumSize = new Size(640, 460),
+            StartPosition = FormStartPosition.CenterParent, Font = DesktopTheme.Body, BackColor = DesktopTheme.Background,
+            AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi
+        };
+        var layout = DesktopTheme.Column(new(SizeType.Absolute, 54), new(SizeType.Absolute, 82), new(SizeType.Percent, 100), new(SizeType.Absolute, 58));
+        layout.Padding = new Padding(24, 20, 24, 20); layout.BackColor = DesktopTheme.Background;
+        var heading = DesktopTheme.Label("Kiểm thử ứng dụng đang mở", 17, bold: true);
+        heading.Margin = new Padding(0, 0, 0, 6);
+        layout.Controls.Add(heading, 0, 0);
+        var explanation = DesktopTheme.Label("Chọn cửa sổ để Muse đọc giao diện, chụp ảnh, bấm nút và nhập dữ liệu. Nội dung và ảnh vùng cửa sổ sẽ được gửi tới Muse. Quyền có hiệu lực trong lượt làm việc tiếp theo; Esc hoặc Dừng để hủy.", 10, DesktopTheme.Muted);
+        explanation.Margin = new Padding(0, 0, 0, 10);
+        layout.Controls.Add(explanation, 0, 1);
+        var windows = new ListBox
+        {
+            Dock = DockStyle.Fill, BackColor = DesktopTheme.Surface, ForeColor = DesktopTheme.Text,
+            BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed,
+            Margin = new Padding(0, 8, 0, 10)
+        };
+        windows.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0 || windows.Items[e.Index] is not DesktopWindow window) return;
+            var selected = (e.State & DrawItemState.Selected) != 0;
+            using var background = new SolidBrush(selected ? DesktopTheme.SurfaceStrong : DesktopTheme.Surface);
+            e.Graphics.FillRectangle(background, e.Bounds);
+            var left = e.Bounds.Left + dialog.LogicalToDeviceUnits(14);
+            var titleBounds = new Rectangle(left, e.Bounds.Top + dialog.LogicalToDeviceUnits(5), e.Bounds.Width - dialog.LogicalToDeviceUnits(28), dialog.LogicalToDeviceUnits(22));
+            TextRenderer.DrawText(e.Graphics, window.Title, DesktopTheme.Body, titleBounds, DesktopTheme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+            var detailBounds = new Rectangle(left, titleBounds.Bottom, titleBounds.Width, dialog.LogicalToDeviceUnits(18));
+            TextRenderer.DrawText(e.Graphics, $"PID {window.ProcessId}", DesktopTheme.Small, detailBounds, DesktopTheme.Muted, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+            if (selected) e.DrawFocusRectangle();
+        };
         void RefreshWindows()
         {
             windows.Items.Clear(); foreach (var window in DesktopComputer.ListWindows()) windows.Items.Add(window);
             windows.SelectedIndex = -1;
         }
+        dialog.HandleCreated += (_, _) => windows.ItemHeight = dialog.LogicalToDeviceUnits(48);
         RefreshWindows(); layout.Controls.Add(windows, 0, 2);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = Padding.Empty, Padding = new Padding(0, 6, 0, 0), BackColor = DesktopTheme.Background };
         var allow = new CleanButton { Text = "Cho phép cửa sổ này", Primary = true, Width = 190, DialogResult = DialogResult.OK, Enabled = false };
         windows.SelectedIndexChanged += (_, _) => allow.Enabled = windows.SelectedItem is DesktopWindow;
         var refresh = Button("Làm mới", (_, _) => RefreshWindows()); refresh.Width = 100;

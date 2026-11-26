@@ -59,6 +59,8 @@ public sealed partial class AgentWorkspaceControl : UserControl
     private readonly Label _editorTitle = DesktopTheme.Label("Chọn một tệp trong dự án", 9, DesktopTheme.Muted);
     private Panel _welcome = null!;
     private CleanButton _welcomeProject = null!, _welcomeConnect = null!;
+    private MeshLayout _welcomeLayout = null!;
+    private TableLayoutPanel _welcomeSuggestions = null!;
 
     public bool IsRunning => _activeTask is { IsCompleted: false };
     public string? WorkspaceRoot => _tools?.Root;
@@ -71,6 +73,7 @@ public sealed partial class AgentWorkspaceControl : UserControl
         _computer.RequestAuthorization = RequestComputerAuthorization;
         Dock = DockStyle.Fill; Font = DesktopTheme.Body; BackColor = DesktopTheme.Background; ForeColor = DesktopTheme.Text;
         BuildLayout();
+        HandleCreated += (_, _) => ApplyDpiMetrics();
         _models.Items.AddRange(new object[] { "muse-chat", "gpt-4o" });
         _shell.Items.AddRange(new object[] { "powershell", "cmd", "bash" }); _shell.SelectedIndex = 0;
         _terminalShell.Items.AddRange(new object[] { "PowerShell", "CMD", "Bash" }); _terminalShell.SelectedIndex = 0;
@@ -118,6 +121,19 @@ public sealed partial class AgentWorkspaceControl : UserControl
         _tips.SetToolTip(_backgroundCommand, "Giữ ứng dụng hoặc máy chủ hoạt động để kiểm thử; dùng Dừng nền để kết thúc.");
     }
 
+    private void ApplyDpiMetrics()
+    {
+        _sessions.ItemHeight = LogicalToDeviceUnits(50);
+        _sessions.Invalidate();
+        UpdateWelcomeLayout();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        ApplyDpiMetrics();
+    }
+
     private static RichTextBox CodeBox(bool readOnly) => new()
     {
         Dock = DockStyle.Fill, ReadOnly = readOnly, WordWrap = false, DetectUrls = false,
@@ -136,7 +152,7 @@ public sealed partial class AgentWorkspaceControl : UserControl
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 224)); shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         shell.Controls.Add(BuildSidebar(), 0, 0);
-        var body = new MeshLayout(MeshTone.Canvas, new(SizeType.Absolute, 52), new(SizeType.Percent, 100));
+        var body = new MeshLayout(MeshTone.Canvas, new(SizeType.Absolute, 60), new(SizeType.Percent, 100));
         body.Controls.Add(BuildHeader(), 0, 0);
         _drawer = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1000, 620), SplitterDistance = 630, Panel1MinSize = 300, Panel2MinSize = 260, Panel2Collapsed = true, BackColor = DesktopTheme.Border, Margin = new Padding(0) };
         _drawer.Panel1.Controls.Add(BuildConversation()); _drawer.Panel2.Controls.Add(BuildDetails());
@@ -145,14 +161,14 @@ public sealed partial class AgentWorkspaceControl : UserControl
 
     private Control BuildSidebar()
     {
-        var side = new MeshLayout(MeshTone.Sidebar, new(SizeType.Absolute, 78), new(SizeType.Absolute, 44), new(SizeType.Absolute, 86), new(SizeType.Absolute, 30), new(SizeType.Percent, 100), new(SizeType.Absolute, 46));
+        var side = new MeshLayout(MeshTone.Sidebar, new(SizeType.Absolute, 78), new(SizeType.Absolute, 50), new(SizeType.Absolute, 94), new(SizeType.Absolute, 30), new(SizeType.Percent, 100), new(SizeType.Absolute, 52));
         side.Padding = new Padding(12, 8, 12, 10);
         var brand = DesktopTheme.Column(new(SizeType.Absolute, 36), new(SizeType.Absolute, 20));
         brand.BackColor = DesktopTheme.Sidebar; brand.Padding = new Padding(6, 4, 0, 0);
         brand.Controls.Add(DesktopTheme.Label("muse", 22, bold: true), 0, 0);
         brand.Controls.Add(DesktopTheme.Label("KHÔNG GIAN SÁNG TẠO", 7.5f, DesktopTheme.Muted), 0, 1);
         side.Controls.Add(brand, 0, 0); side.Controls.Add(_new, 0, 1);
-        var project = DesktopTheme.Column(new(SizeType.Absolute, 26), new(SizeType.Absolute, 42));
+        var project = DesktopTheme.Column(new(SizeType.Absolute, 26), new(SizeType.Absolute, 50));
         project.Padding = new Padding(0, 6, 0, 0); project.BackColor = DesktopTheme.Sidebar;
         project.Controls.Add(DesktopTheme.Label("DỰ ÁN CỦA BẠN", 8, DesktopTheme.Muted, true), 0, 0);
         project.Controls.Add(_choose, 0, 1); side.Controls.Add(project, 0, 2);
@@ -168,10 +184,10 @@ public sealed partial class AgentWorkspaceControl : UserControl
 
     private Control BuildHeader()
     {
-        var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(20, 6, 20, 6), BackColor = DesktopTheme.Background };
+        var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty, Padding = new Padding(20, 6, 20, 6), BackColor = DesktopTheme.Background };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var title = DesktopTheme.Column(new(SizeType.Absolute, 22), new(SizeType.Absolute, 18)); title.BackColor = DesktopTheme.Background;
+        var title = DesktopTheme.Column(new(SizeType.Absolute, 22), new(SizeType.Absolute, 18)); title.BackColor = DesktopTheme.Background; title.Margin = Padding.Empty;
         _workspace.Font = DesktopTheme.Strong;
         _projectHint.Font = DesktopTheme.Small;
         title.Controls.Add(_workspace, 0, 0); title.Controls.Add(_projectHint, 0, 1); row.Controls.Add(title, 0, 0);
@@ -189,7 +205,8 @@ public sealed partial class AgentWorkspaceControl : UserControl
         conversation.Padding = new Padding(16, 0, 16, 12); conversation.BackColor = DesktopTheme.Background;
         var surface = new Panel { Dock = DockStyle.Fill, BackColor = DesktopTheme.Background };
         _welcome = new Panel { Dock = DockStyle.Fill, BackColor = DesktopTheme.Background, AutoScroll = true };
-        var welcomeLayout = new MeshLayout(MeshTone.Hero, new(SizeType.Absolute, 24), new(SizeType.Absolute, 58), new(SizeType.Absolute, 48), new(SizeType.Absolute, 44), new(SizeType.Absolute, 12), new(SizeType.Absolute, 144), new(SizeType.Percent, 100));
+        var welcomeLayout = new MeshLayout(MeshTone.Hero, new(SizeType.Absolute, 24), new(SizeType.Absolute, 58), new(SizeType.Absolute, 48), new(SizeType.Absolute, 52), new(SizeType.Absolute, 12), new(SizeType.Absolute, 144), new(SizeType.Percent, 100));
+        _welcomeLayout = welcomeLayout;
         welcomeLayout.Dock = DockStyle.Top; welcomeLayout.Height = 438; welcomeLayout.Padding = new Padding(24, 22, 24, 18);
         var eyebrow = DesktopTheme.Label("TỪ Ý TƯỞNG ĐẾN SẢN PHẨM", 8, DesktopTheme.Accent, true); eyebrow.TextAlign = ContentAlignment.MiddleCenter;
         welcomeLayout.Controls.Add(eyebrow, 0, 0);
@@ -197,10 +214,11 @@ public sealed partial class AgentWorkspaceControl : UserControl
         _welcomeHint.TextAlign = ContentAlignment.TopCenter;
         welcomeLayout.Controls.Add(heading, 0, 1); welcomeLayout.Controls.Add(_welcomeHint, 0, 2);
         var steps = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Anchor = AnchorStyles.None, AutoSize = true, BackColor = Color.Transparent };
-        _welcomeProject = new CleanButton { Text = "Chọn dự án", Icon = WorkspaceIcon.Folder, Primary = true, Width = 160 };
-        _welcomeConnect = new CleanButton { Text = "Kết nối Muse", Width = 160 };
+        _welcomeProject = new CleanButton { Text = "Chọn dự án", Icon = WorkspaceIcon.Folder, Primary = true, Width = 160, Margin = new Padding(3, 4, 3, 4) };
+        _welcomeConnect = new CleanButton { Text = "Kết nối Muse", Width = 160, Margin = new Padding(3, 4, 3, 4) };
         steps.Controls.Add(_welcomeProject); steps.Controls.Add(_welcomeConnect); welcomeLayout.Controls.Add(steps, 0, 3);
-        var suggestions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = Padding.Empty, BackColor = Color.Transparent };
+        var suggestions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty, Padding = Padding.Empty, BackColor = Color.Transparent };
+        _welcomeSuggestions = suggestions;
         suggestions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); suggestions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         suggestions.RowStyles.Add(new RowStyle(SizeType.Percent, 50)); suggestions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         var prompts = new[]
@@ -218,18 +236,7 @@ public sealed partial class AgentWorkspaceControl : UserControl
             button.Dock = DockStyle.Fill; button.Margin = new Padding(4); suggestions.Controls.Add(button, i % 2, i / 2);
         }
         welcomeLayout.Controls.Add(suggestions, 0, 5);
-        welcomeLayout.SizeChanged += (_, _) =>
-        {
-            var compact = welcomeLayout.Width < LogicalToDeviceUnits(590);
-            if (suggestions.ColumnCount == (compact ? 1 : 2)) return;
-            suggestions.SuspendLayout(); suggestions.ColumnCount = compact ? 1 : 2; suggestions.RowCount = compact ? 4 : 2;
-            suggestions.ColumnStyles.Clear(); suggestions.RowStyles.Clear();
-            for (var j = 0; j < suggestions.ColumnCount; j++) suggestions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / suggestions.ColumnCount));
-            for (var j = 0; j < suggestions.RowCount; j++) suggestions.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / suggestions.RowCount));
-            for (var j = 0; j < suggestions.Controls.Count; j++) suggestions.SetCellPosition(suggestions.Controls[j], new(j % suggestions.ColumnCount, j / suggestions.ColumnCount));
-            welcomeLayout.RowStyles[5].Height = LogicalToDeviceUnits(compact ? 280 : 144); welcomeLayout.Height = LogicalToDeviceUnits(compact ? 574 : 438);
-            suggestions.ResumeLayout();
-        };
+        welcomeLayout.SizeChanged += (_, _) => UpdateWelcomeLayout();
         _welcome.Controls.Add(welcomeLayout);
         surface.Controls.Add(_chat); surface.Controls.Add(_welcome); conversation.Controls.Add(surface, 0, 0);
 
@@ -288,9 +295,9 @@ public sealed partial class AgentWorkspaceControl : UserControl
             var hostWidth = composerHost.ClientSize.Width;
             var hostHeight = composerHost.ClientSize.Height;
             if (hostWidth < 20 || hostHeight < 20) return;
-            var compWidth = Math.Min(820, Math.Max(260, hostWidth - 36));
+            var compWidth = Math.Min(LogicalToDeviceUnits(820), Math.Max(LogicalToDeviceUnits(260), hostWidth - LogicalToDeviceUnits(36)));
             var left = (hostWidth - compWidth) / 2;
-            composer.SetBounds(left, 2, compWidth, Math.Max(40, hostHeight - 4));
+            composer.SetBounds(left, LogicalToDeviceUnits(2), compWidth, Math.Max(LogicalToDeviceUnits(40), hostHeight - LogicalToDeviceUnits(4)));
         }
         composerHost.Controls.Add(composer);
         composerHost.SizeChanged += (_, _) => CenterComposer();
@@ -339,11 +346,36 @@ public sealed partial class AgentWorkspaceControl : UserControl
         DesktopTheme.Apply(panel); return panel;
     }
 
+    private void UpdateWelcomeLayout()
+    {
+        if (!_welcomeLayout.IsHandleCreated) return;
+        var compact = _welcomeLayout.Width < LogicalToDeviceUnits(590);
+        var columns = compact ? 1 : 2;
+        if (_welcomeSuggestions.ColumnCount != columns)
+        {
+            _welcomeSuggestions.SuspendLayout();
+            _welcomeSuggestions.ColumnCount = columns;
+            _welcomeSuggestions.RowCount = compact ? 4 : 2;
+            _welcomeSuggestions.ColumnStyles.Clear();
+            _welcomeSuggestions.RowStyles.Clear();
+            for (var j = 0; j < _welcomeSuggestions.ColumnCount; j++)
+                _welcomeSuggestions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / _welcomeSuggestions.ColumnCount));
+            for (var j = 0; j < _welcomeSuggestions.RowCount; j++)
+                _welcomeSuggestions.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / _welcomeSuggestions.RowCount));
+            for (var j = 0; j < _welcomeSuggestions.Controls.Count; j++)
+                _welcomeSuggestions.SetCellPosition(_welcomeSuggestions.Controls[j], new(j % _welcomeSuggestions.ColumnCount, j / _welcomeSuggestions.ColumnCount));
+            _welcomeSuggestions.ResumeLayout();
+        }
+
+        _welcomeLayout.RowStyles[5].Height = LogicalToDeviceUnits(compact ? 280 : 144);
+        _welcomeLayout.Height = LogicalToDeviceUnits(compact ? 582 : 446);
+    }
+
     private void ToggleDrawer(int tab, bool forceOpen = false)
     {
         if (!_drawer.Panel2Collapsed && _detailTabs.SelectedIndex == tab && !forceOpen) { _drawer.Panel2Collapsed = true; return; }
         _drawer.Panel2Collapsed = false;
-        _drawer.SplitterDistance = Math.Max(300, _drawer.Width - Math.Min(440, _drawer.Width / 2));
+        _drawer.SplitterDistance = Math.Max(LogicalToDeviceUnits(300), _drawer.Width - Math.Min(LogicalToDeviceUnits(440), _drawer.Width / 2));
         _detailTabs.SelectedIndex = tab;
     }
 
@@ -354,12 +386,12 @@ public sealed partial class AgentWorkspaceControl : UserControl
         using var brush = new SolidBrush(DesktopTheme.Sidebar); e.Graphics.FillRectangle(brush, e.Bounds);
         if (selected)
         {
-            using var selection = DesktopTheme.RoundedPath(Rectangle.Inflate(e.Bounds, -2, -2), 16);
+            using var selection = DesktopTheme.RoundedPath(Rectangle.Inflate(e.Bounds, -LogicalToDeviceUnits(2), -LogicalToDeviceUnits(2)), LogicalToDeviceUnits(16));
             using var fill = new SolidBrush(DesktopTheme.UserBackground); e.Graphics.FillPath(fill, selection);
             using var pen = new Pen(DesktopTheme.UserBorder); e.Graphics.DrawPath(pen, selection);
         }
-        TextRenderer.DrawText(e.Graphics, session.Title, Font, new Rectangle(e.Bounds.X + 10, e.Bounds.Y + 5, e.Bounds.Width - 20, 22), DesktopTheme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-        TextRenderer.DrawText(e.Graphics, session.UpdatedAt.ToLocalTime().ToString("dd/MM · HH:mm"), DesktopTheme.Small, new Rectangle(e.Bounds.X + 10, e.Bounds.Y + 27, e.Bounds.Width - 20, 18), DesktopTheme.Muted);
+        TextRenderer.DrawText(e.Graphics, session.Title, Font, new Rectangle(e.Bounds.X + LogicalToDeviceUnits(10), e.Bounds.Y + LogicalToDeviceUnits(5), e.Bounds.Width - LogicalToDeviceUnits(20), LogicalToDeviceUnits(22)), DesktopTheme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(e.Graphics, session.UpdatedAt.ToLocalTime().ToString("dd/MM · HH:mm"), DesktopTheme.Small, new Rectangle(e.Bounds.X + LogicalToDeviceUnits(10), e.Bounds.Y + LogicalToDeviceUnits(27), e.Bounds.Width - LogicalToDeviceUnits(20), LogicalToDeviceUnits(18)), DesktopTheme.Muted, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
     }
 
     public void SetConnectionState(string title, string hint, bool connected, bool preparing)

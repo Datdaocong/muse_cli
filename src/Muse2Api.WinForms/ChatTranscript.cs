@@ -10,6 +10,7 @@ public abstract class ChatCard : Panel
     public event EventHandler? ContentHeightChanged;
     public abstract void RefreshTheme();
     public virtual int DesiredHeight => Height;
+    protected int Dpi(int logicalPixels) => Math.Max(1, (int)Math.Round(logicalPixels * DeviceDpi / 96f));
     protected void OnContentHeightChanged() => ContentHeightChanged?.Invoke(this, EventArgs.Empty);
 }
 
@@ -181,10 +182,10 @@ public sealed class ChatTranscript : UserControl
         try
         {
             var clientWidth = _viewport.ClientSize.Width > 50 ? _viewport.ClientSize.Width : Width > 50 ? Width : 1000;
-            var available = Math.Max(260, clientWidth - 36);
-            var columnWidth = Math.Min(820, available);
-            var leftMargin = Math.Max(18, (clientWidth - columnWidth) / 2);
-            var y = 16;
+            var available = Math.Max(Dpi(260), clientWidth - Dpi(36));
+            var columnWidth = Math.Min(Dpi(820), available);
+            var leftMargin = Math.Max(Dpi(18), (clientWidth - columnWidth) / 2);
+            var y = Dpi(16);
             _viewport.SuspendLayout();
             var scroll = _viewport.AutoScrollPosition;
             foreach (var card in _cards)
@@ -194,20 +195,22 @@ public sealed class ChatTranscript : UserControl
                     var bubbleWidth = userCard.MeasureBubbleWidth(columnWidth);
                     userCard.Width = bubbleWidth;
                     userCard.Location = new Point(leftMargin + columnWidth - bubbleWidth + scroll.X, y + scroll.Y);
-                    y += userCard.Height + 14;
+                    y += userCard.Height + Dpi(14);
                 }
                 else
                 {
                     card.Width = columnWidth;
                     card.Location = new Point(leftMargin + scroll.X, y + scroll.Y);
-                    y += card.Height + (card is ToolCallCard ? 8 : 14);
+                    y += card.Height + Dpi(card is ToolCallCard ? 8 : 14);
                 }
             }
-            _viewport.AutoScrollMinSize = new Size(0, y + 24);
+            _viewport.AutoScrollMinSize = new Size(0, y + Dpi(24));
             _viewport.ResumeLayout();
         }
         finally { _layingOut = false; }
     }
+
+    private int Dpi(int logicalPixels) => Math.Max(1, (int)Math.Round(logicalPixels * DeviceDpi / 96f));
 }
 
 /// <summary>Codex-style thinking disclosure card showing reasoning duration and collapsible thoughts.</summary>
@@ -215,7 +218,7 @@ public sealed class ThinkingCard : ChatCard
 {
     private readonly Label _icon = new() { AutoSize = false, Font = new Font("Segoe UI Emoji", 10.5f), TextAlign = ContentAlignment.MiddleCenter };
     private readonly Label _title = new() { AutoSize = false, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Label _chevron = new() { AutoSize = false, Font = new Font("Segoe UI", 8.5f), TextAlign = ContentAlignment.MiddleRight, Cursor = Cursors.Hand };
+    private readonly Label _chevron = new() { AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.5f), TextAlign = ContentAlignment.MiddleRight, Cursor = Cursors.Hand };
     private readonly Panel _header = new() { Height = 32, Dock = DockStyle.Top, Cursor = Cursors.Hand };
     private readonly ListBox _thoughts = new()
     {
@@ -310,22 +313,28 @@ public sealed class ThinkingCard : ChatCard
 
     private void RefreshHeight()
     {
-        var headerWidth = Math.Max(100, Width - 20);
+        var headerHeight = Math.Max(Dpi(32), Math.Max(_title.Font.Height, _chevron.Font.Height) + Dpi(10));
+        var itemHeight = Math.Max(Dpi(20), _thoughts.Font.Height + Dpi(6));
+        var headerWidth = Math.Max(Dpi(100), Width - Dpi(20));
+        var chevronWidth = TextRenderer.MeasureText(_chevron.Text, _chevron.Font, Size.Empty, TextFormatFlags.NoPadding).Width + Dpi(10);
+        _header.Height = headerHeight;
         _header.Width = headerWidth;
-        _title.SetBounds(26, 2, Math.Max(60, headerWidth - 130), 28);
-        _chevron.SetBounds(Math.Max(26, headerWidth - 100), 2, 95, 28);
+        _icon.SetBounds(0, 0, Dpi(24), headerHeight);
+        _title.SetBounds(Dpi(26), 0, Math.Max(Dpi(60), headerWidth - chevronWidth - Dpi(32)), headerHeight);
+        _chevron.SetBounds(Math.Max(Dpi(26), headerWidth - chevronWidth), 0, chevronWidth, headerHeight);
+        _thoughts.ItemHeight = itemHeight;
 
         if (_expanded && _thoughts.Items.Count > 0)
         {
             _thoughts.Visible = true;
-            var thoughtHeight = Math.Min(140, Math.Max(22, _thoughts.Items.Count * 20 + 4));
+            var thoughtHeight = Math.Min(Dpi(140), Math.Max(Dpi(22), _thoughts.Items.Count * itemHeight + Dpi(4)));
             _thoughts.Height = thoughtHeight;
-            _calculatedHeight = _header.Height + thoughtHeight + 8;
+            _calculatedHeight = headerHeight + thoughtHeight + Dpi(8);
         }
         else
         {
             _thoughts.Visible = false;
-            _calculatedHeight = _header.Height + 2;
+            _calculatedHeight = headerHeight + Dpi(2);
         }
         Height = _calculatedHeight;
         UpdateRegion();
@@ -387,8 +396,9 @@ public sealed class ToolCallCard : ChatCard
     private readonly string _tool;
     private readonly string? _path;
     private readonly string _detail;
+    private int _calculatedHeight = 32;
 
-    public override int DesiredHeight => 32;
+    public override int DesiredHeight => _calculatedHeight;
 
     public ToolCallCard(string tool, string? path, string detail)
     {
@@ -397,7 +407,7 @@ public sealed class ToolCallCard : ChatCard
         _detail = detail;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         BackColor = DesktopTheme.Surface;
-        Height = 32;
+        Height = Dpi(32);
 
         _icon.Text = GetToolIcon(tool);
         _icon.ForeColor = DesktopTheme.Accent;
@@ -462,17 +472,19 @@ public sealed class ToolCallCard : ChatCard
 
     private void RefreshHeight()
     {
+        _calculatedHeight = Math.Max(Dpi(32), Font.Height + Dpi(14));
+        Height = _calculatedHeight;
         var scale = DeviceDpi / 96f;
         var iconSize = (int)(20 * scale);
-        _icon.SetBounds(8, (Height - iconSize) / 2, iconSize, iconSize);
+        _icon.SetBounds(Dpi(8), (Height - iconSize) / 2, iconSize, iconSize);
 
-        var terminalWidth = (int)(95 * scale);
-        var statusWidth = (int)(75 * scale);
-        _viewTerminal.SetBounds(Math.Max(10, Width - terminalWidth - 8), 0, terminalWidth, Height);
-        _status.SetBounds(Math.Max(10, _viewTerminal.Left - statusWidth - 4), 0, statusWidth, Height);
+        var terminalWidth = Dpi(95);
+        var statusWidth = Dpi(75);
+        _viewTerminal.SetBounds(Math.Max(Dpi(10), Width - terminalWidth - Dpi(8)), 0, terminalWidth, Height);
+        _status.SetBounds(Math.Max(Dpi(10), _viewTerminal.Left - statusWidth - Dpi(4)), 0, statusWidth, Height);
 
-        var titleLeft = _icon.Right + 6;
-        var titleWidth = Math.Max(20, _status.Left - titleLeft - 6);
+        var titleLeft = _icon.Right + Dpi(6);
+        var titleWidth = Math.Max(Dpi(20), _status.Left - titleLeft - Dpi(6));
         _title.SetBounds(titleLeft, 0, titleWidth, Height);
 
         UpdateRegion();
@@ -644,7 +656,7 @@ public sealed class ChatMessageCard : ChatCard
 
         _body.ContentsResized += (_, e) =>
         {
-            _contentHeight = Math.Max(20, e.NewRectangle.Height + 4);
+            _contentHeight = Math.Max(Dpi(20), e.NewRectangle.Height + Dpi(8));
             if (!_formatting) RefreshHeight();
         };
 
@@ -661,9 +673,9 @@ public sealed class ChatMessageCard : ChatCard
     public int MeasureBubbleWidth(int maxColumnWidth)
     {
         if (!IsUser) return maxColumnWidth;
-        var maxAllowed = Math.Max(120, (int)(maxColumnWidth * 0.78f));
-        var measured = TextRenderer.MeasureText(_source, _body.Font, new Size(maxAllowed - 28, 0), TextFormatFlags.WordBreak);
-        return Math.Clamp(measured.Width + 30, 80, maxAllowed);
+        var maxAllowed = Math.Max(Dpi(120), (int)(maxColumnWidth * 0.78f));
+        var measured = TextRenderer.MeasureText(_source, _body.Font, new Size(maxAllowed - Dpi(28), 0), TextFormatFlags.WordBreak);
+        return Math.Clamp(measured.Width + Dpi(30), Dpi(80), maxAllowed);
     }
 
     public void StartStream(string initialText)
@@ -754,6 +766,7 @@ public sealed class ChatMessageCard : ChatCard
         if (_source == text && !force && !_streaming) return;
         _source = text;
         _formatting = true;
+        _contentHeight = Dpi(24);
         _body.SuspendLayout();
         _body.Clear();
         var code = false;
@@ -789,28 +802,30 @@ public sealed class ChatMessageCard : ChatCard
         {
             if (IsUser)
             {
-                var padX = 14;
-                var padY = 8;
-                var bodyWidth = Math.Max(20, Width - padX * 2);
+                var padX = Dpi(14);
+                var padY = Dpi(8);
+                var bodyWidth = Math.Max(Dpi(20), Width - padX * 2);
                 var measured = TextRenderer.MeasureText(_source, _body.Font, new Size(bodyWidth, 0), TextFormatFlags.WordBreak);
-                var bodyHeight = Math.Max(22, measured.Height + 4);
+                var bodyHeight = Math.Max(Dpi(22), measured.Height + Dpi(4));
                 _body.SetBounds(padX, padY, bodyWidth, bodyHeight);
                 _copy.Visible = false;
                 _calculatedHeight = _body.Bottom + padY;
             }
             else
             {
-                var bodyWidth = Math.Max(40, Width);
-                _body.SetBounds(0, 4, bodyWidth, Math.Clamp(_contentHeight, 22, 4000));
+                var bodyWidth = Math.Max(Dpi(40), Width);
+                _body.SetBounds(0, Dpi(4), bodyWidth, Math.Clamp(_contentHeight, Dpi(22), Dpi(4000)));
                 if (_body.IsHandleCreated)
                 {
-                    _contentHeight = _body.GetPositionFromCharIndex(Math.Max(0, _body.TextLength - 1)).Y
-                        - _body.GetPositionFromCharIndex(0).Y + _body.Font.Height + 8;
-                    _body.Height = Math.Clamp(_contentHeight, 22, 4000);
+                    var lastLineBottom = _body.GetPositionFromCharIndex(Math.Max(0, _body.TextLength - 1)).Y
+                        - _body.GetPositionFromCharIndex(0).Y
+                        + Math.Max(_body.Font.Height, DesktopTheme.Strong.Height) + Dpi(12);
+                    _contentHeight = Math.Max(_contentHeight, lastLineBottom);
+                    _body.Height = Math.Clamp(_contentHeight, Dpi(22), Dpi(4000));
                 }
                 _copy.Visible = _body.TextLength > 0;
-                _copy.SetBounds(0, _body.Bottom + 4, 75, 20);
-                _calculatedHeight = _copy.Bottom + 6;
+                _copy.SetBounds(0, _body.Bottom + Dpi(4), Dpi(75), Math.Max(Dpi(20), _copy.Font.Height + Dpi(4)));
+                _calculatedHeight = _copy.Bottom + Dpi(6);
             }
             Height = _calculatedHeight;
             UpdateRegion();

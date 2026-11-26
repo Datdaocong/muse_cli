@@ -31,6 +31,8 @@ internal static class Program
             form.Controls.Add(transcript);
             form.CreateControl();
             transcript.CreateControl();
+            int Px(int logical) => Math.Max(1, (int)Math.Round(logical * form.DeviceDpi / 96f));
+            form.Size = new Size(Px(1000), Px(720));
 
             transcript.AddUserMessage("Hãy đọc project và cải tiến giao diện giúp tôi.");
 
@@ -47,7 +49,7 @@ internal static class Program
 
             transcript.AddAssistantMessage("Tôi đã nâng cấp giao diện theo phong cách Codex hiện đại:\n- **Khối Thinking:** Hiển thị thời gian và các bước suy nghĩ có thể thu gọn.\n- **Hội thoại Tool:** Tương tác giữa Muse và công cụ được biểu diễn qua thẻ trực quan (đọc tệp, sửa code, chạy lệnh).\n- **Nhả chữ (Typewriter):** Phản hồi mượt mà theo thời gian thực.\n- **Không chồng chéo:** Các nút và bảng điều khiển được căn lề chuẩn xác, không còn lỗi bóng chữ.", stream: false);
 
-            form.Size = new Size(1000, 720);
+            form.Size = new Size(Px(1000), Px(720));
             transcript.Reflow();
 
             // Validate non-overlapping bounds in conversation
@@ -93,7 +95,7 @@ internal static class Program
                 }
             }
 
-            using var bmp = new Bitmap(1000, 720);
+            using var bmp = new Bitmap(form.ClientSize.Width, form.ClientSize.Height);
             using (var g = Graphics.FromImage(bmp)) { g.Clear(DesktopTheme.Background); }
             RenderTree(form, Point.Empty, bmp);
             var previewPath = Path.Combine(outDir, "codex_chat_preview.png");
@@ -106,12 +108,12 @@ internal static class Program
                     StartPosition = FormStartPosition.Manual,
                     Location = new Point(-20000, -20000),
                     ShowInTaskbar = false,
-                    FormBorderStyle = FormBorderStyle.None,
-                    Size = new Size(1280, 820)
+                    FormBorderStyle = FormBorderStyle.None
                 };
                 mainForm.CreateControl();
                 mainForm.Visible = true;
-                using var mainBmp = new Bitmap(1280, 820);
+                Console.WriteLine($"MAIN_BOUNDS: Dpi={mainForm.DeviceDpi} ClientSize={mainForm.ClientSize}");
+                using var mainBmp = new Bitmap(mainForm.ClientSize.Width, mainForm.ClientSize.Height);
                 using (var g = Graphics.FromImage(mainBmp))
                 {
                     g.Clear(DesktopTheme.Background);

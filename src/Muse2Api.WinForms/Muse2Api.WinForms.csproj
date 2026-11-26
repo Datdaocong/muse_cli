@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- Allows compiling (not running) the Windows UI on Linux/macOS for CI checks. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>Muse</AssemblyName>
